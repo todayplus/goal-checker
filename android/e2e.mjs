@@ -50,6 +50,7 @@ const notes = () => sh('dumpsys notification --noredact');
 const make = (tpl, time) => js(`const c=(s)=>document.querySelector(s).click();const w=()=>new Promise(r=>setTimeout(r,300));c('#fab');await w();c('#sheet [data-act=tpl][data-i="${tpl}"]');await w();${time ? `document.querySelector('#frem').value='${time}';` : "document.querySelectorAll('[data-act=frdel]').forEach(b=>b.click());"}await w();c('[data-act=fsave]');await w();return document.querySelector('#sheet').open`);
 
 try {
+  adb('root'); await sleep(3000); adb('wait-for-device');
   adb('install', '-r', process.argv[2]);
   adb('reverse', 'tcp:8123', 'tcp:8123');
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
@@ -68,7 +69,7 @@ try {
   ok(sh(`dumpsys alarm`).includes(PKG), '시스템 알람 예약됨');
 
   sh('input keyevent HOME'); await sleep(1500);
-  sh(`am kill ${PKG}`); await sleep(1500);
+  sh(`kill -9 $(pidof ${PKG})`); await sleep(1500); // force-stop과 달리 시스템이 앱을 정리한 상황과 같다.
   let alive = true; try { alive = !!sh(`pidof ${PKG}`).trim(); } catch { alive = false; }
   ok(!alive, '앱이 완전히 닫힘');
   sh('input keyevent SLEEP');
@@ -102,13 +103,16 @@ try {
   sh(`am start -W -a android.intent.action.SEND -t text/plain -n ${PKG}/.MainActivity --es android.intent.extra.TEXT '${backup}'`); await sleep(2000);
   ok((await state()).goals.some((g) => g.name === 'imported'), '백업 가져오기');
 
+  console.log('INFO', JSON.stringify(await js("const r=await navigator.serviceWorker?.getRegistration();const c=await caches.open('goal-support-shell');return {ua:navigator.userAgent,ctl:!!navigator.serviceWorker?.controller,act:r?.active?.state,inst:r?.installing?.state,n:(await c.keys()).length}")));
+
   // 인터넷이 끊긴 상태로 다시 연다.
   sh('input keyevent HOME'); sh(`am force-stop ${PKG}`); server.closeAllConnections(); server.close(); adb('reverse', '--remove-all'); launch();
-  ok(await ready() && (await state()).goals.length === 4, '오프라인에서 기록과 함께 열림');
+  const up = await ready(); await sleep(1000); shot('9-offline');
+  ok(up, '오프라인에서 열림');
+  const kept = (await state().catch((e) => ({ goals: [String(e)] }))).goals; ok(kept.length === 4, `기록 유지 ${kept.length} ${up ? '' : JSON.stringify(kept)}`);
 
   // 다시 켠 뒤 예약 복구
-  adb('root'); await sleep(3000); adb('wait-for-device');
-  sh('input keyevent HOME'); await sleep(500); sh(`am kill ${PKG}`);
+  sh('input keyevent HOME'); await sleep(500); sh(`kill -9 $(pidof ${PKG})`);
   sh(`am broadcast -a android.intent.action.BOOT_COMPLETED -n ${PKG}/.SystemReceiver`); await sleep(1500);
   ok(sh('dumpsys alarm').includes(PKG), '재부팅 뒤 알람 유지');
 } catch (e) { console.log('ERROR', e); failed++; try { shot('error'); } catch { /* 기기가 꺼짐 */ } console.log(sh('logcat -d -t 200 AndroidRuntime:E chromium:I *:S')); }

@@ -35,7 +35,7 @@ header p,.meta,.hint{color:var(--dim)}.hint{font-size:.875rem}
 .is-over::before{background:var(--bad)}.is-over small{color:var(--bad)}
 .open{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 8px 12px 16px;text-align:left;align-self:stretch}
 .txt{display:grid;min-width:0}.txt b{line-height:1.35}.txt small{font-variant-numeric:tabular-nums}
-.act{position:relative;flex:none;min-width:52px;height:48px;padding:0 8px;border-radius:12px;border:2px solid color-mix(in srgb,var(--c) 60%,var(--line));background:var(--card);font-weight:700;font-variant-numeric:tabular-nums}
+.act{position:relative;flex:none;min-width:52px;height:48px;padding:0 8px;border-radius:12px;border:2px solid var(--c);border-color:color-mix(in srgb,var(--c) 60%,var(--line));background:var(--card);font-weight:700;font-variant-numeric:tabular-nums}
 .act[data-act=toggle]:not(.done){color:transparent}
 .act.done,.act.run{background:var(--c);border-color:var(--c);color:#fff}
 .sec,.panel h2{font-size:1rem;font-weight:700}.sec{margin:24px 0 10px}
@@ -52,7 +52,7 @@ header p,.meta,.hint{color:var(--dim)}.hint{font-size:.875rem}
 .heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-template-columns:repeat(var(--w),1fr);gap:3px}
 .heat i{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--c,var(--key)) calc(var(--o)*100%),var(--soft))}
 .heat .skip{background:none;border:1.5px dashed var(--dim)}
-.meta+.heat,.panel .btns+p{margin-top:10px}
+.panel p+.seg,.meta+.heat,.panel .btns+p{margin-top:10px}
 .hcap{display:flex;justify-content:space-between;font-size:.8125rem;color:var(--dim);margin-top:4px}
 .row{display:flex;align-items:center;gap:12px;width:100%;padding:8px 0;text-align:left}.row em{font-weight:700;font-variant-numeric:tabular-nums}
 .grow{flex:1;display:grid;gap:3px;min-width:0}
@@ -102,4 +102,6 @@ fieldset{border:0;padding:0;margin:18px 0 0;min-width:0}legend{padding:0;font-we
 #toast{position:fixed;left:50%;bottom:calc(148px + env(safe-area-inset-bottom));transform:translate(-50%,12px);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;font-size:.9375rem;opacity:0;visibility:hidden;transition:.2s}
 #toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}#toast button{font-weight:700;text-decoration:underline;min-height:32px;white-space:nowrap}
 #banner:not(:empty){display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--ink);color:var(--bg)}#banner button{font-weight:700;text-decoration:underline;min-height:36px}
+/* 색 섞기를 모르는 오래된 웹뷰용 */
+@supports not (color:color-mix(in srgb,red,blue)){.heat i{background:var(--c,var(--key));opacity:max(.12,var(--o))}.stairs .next{fill:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
