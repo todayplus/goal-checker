@@ -5,7 +5,7 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'io.github.todayplus.goalchecker'
-        minSdk 26
+        minSdk 29
         targetSdk 35
         // 올릴 때 app.js의 LATEST_APK도 같이 올린다.
         versionCode 1
