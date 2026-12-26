@@ -1,8 +1,11 @@
 import * as C from './core.js';
 import * as DB from './store.js';
 import * as Drive from './drive.js';
+import * as Native from './native.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
+const LATEST_APK = 1; // android/app/build.gradle의 versionCode와 맞춘다.
+const APK_URL = 'https://todayplus.github.io/goal-checker/download/goal-checker.apk';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = (n) => (n == null ? '' : Number(n).toLocaleString('ko-KR', { maximumFractionDigits: 2 }));
@@ -35,8 +38,9 @@ const saveLocal = () => DB.set('local', local);
 async function save() {
   local.dirty = true;
   try { await DB.set('state', st); await saveLocal(); } catch { toast('저장하지 못했습니다. 휴대폰 저장 공간을 확인해 주세요.'); }
+  Native.push(st);
   clearTimeout(save.t);
-  if (local.connected && Drive.hasToken()) save.t = setTimeout(() => sync(true), 4000);
+  if (local.connected && (Drive.hasToken() || Native.isNative)) save.t = setTimeout(() => sync(true), 4000);
 }
 function toast(msg, undo) {
   const t = $('#toast');
@@ -182,18 +186,31 @@ function viewStats() {
   <section class="panel"><h2>배지</h2><ul class="badges">${badges.map(([n, ok]) => `<li class="${ok ? 'on' : ''}">${n}${ok ? '' : '<span class="sr"> (아직)</span>'}</li>`).join('')}</ul></section>`;
 }
 
+// 설치 앱에서만 보이는 알람·위젯 설정
+function nativePanels() {
+  const n = Native.info();
+  return `${n.version < LATEST_APK ? `<section class="panel"><h2>새 설치 파일</h2><p>알람·위젯 기능이 새로워졌어요. 지금 앱 위에 그대로 설치하면 기록은 유지돼요.</p><a class="primary" href="${APK_URL}">내려받기</a></section>` : ''}
+  <section class="panel"><h2>알람</h2>
+    ${n.notif ? '<p>앱을 닫아 두어도 정해진 시각에 울려요.</p>' : '<p>알림을 허용해야 알람이 울려요.</p><div class="btns"><button class="primary" data-act="notif">알림 허용</button><button class="ghost" data-act="nset" data-k="notif">휴대폰 설정 열기</button></div>'}
+    ${n.exact ? '' : '<p>정확한 시각에 울리려면 알람 권한이 필요해요.</p><button class="ghost" data-act="nset" data-k="exact">알람 권한 열기</button>'}
+    ${n.full ? '' : '<p>잠금 화면에 크게 띄우려면 전체 화면 알림을 허용해 주세요.</p><button class="ghost" data-act="nset" data-k="full">전체 화면 알림 허용</button>'}
+    <div class="seg" role="group" aria-label="알람 소리">${[['1', '1분 동안 울리기'], ['', '한 번만 울리기']].map(([k, t]) => `<button data-act="nloop" data-k="${k}" aria-pressed="${n.loop === !!k}">${t}</button>`).join('')}</div></section>
+  <section class="panel"><h2>홈 화면 위젯</h2><p>오늘 할 목표를 홈 화면에서 보고 바로 체크해요.</p>${n.canPin ? '<button class="primary" data-act="npin">위젯 추가</button>' : '<p class="hint">홈 화면 빈 곳을 길게 눌러 위젯에서 목표달성을 고르세요.</p>'}</section>`;
+}
+
 function viewSettings() {
   const perm = 'Notification' in window ? Notification.permission : 'none';
   const arch = st.goals.filter((g) => !g.deleted && g.archived);
   const app = matchMedia('(display-mode: standalone)').matches;
   return `<header><div><h1>설정</h1></div></header>
-  ${app ? '' : `<section class="panel"><h2>홈 화면에 설치</h2>${installEvt ? '<button class="primary" data-act="install">앱 설치</button>' : '<p>크롬 오른쪽 위 ⋮ 메뉴에서 <b>홈 화면에 추가</b>를 누르면 앱처럼 열려요.</p>'}</section>`}
+  ${Native.isNative ? nativePanels() : `${app ? '' : `<section class="panel"><h2>홈 화면에 설치</h2>${installEvt ? '<button class="primary" data-act="install">앱 설치</button>' : '<p>크롬 오른쪽 위 ⋮ 메뉴에서 <b>홈 화면에 추가</b>를 누르면 앱처럼 열려요.</p>'}</section>`}
+  <section class="panel"><h2>안드로이드 설치 앱</h2><p>닫아 두어도 울리는 알람과 홈 화면 위젯을 쓸 수 있어요. 지금 기록은 <b>드라이브 등으로 보내기</b>에서 <b>목표달성</b>을 고르면 옮겨져요.</p><a class="ghost" href="${APK_URL}">설치 파일 내려받기</a></section>
   <section class="panel"><h2>알람</h2>
     ${perm === 'granted' ? '<p>알림이 켜져 있어요.</p><button class="ghost" data-act="testnotif">알림 시험하기</button>' : perm === 'denied' ? '<p>알림이 차단돼 있어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.</p>' : perm === 'none' ? '<p>이 브라우저는 알림을 지원하지 않아요.</p>' : '<button class="primary" data-act="notif">알림 켜기</button>'}
-    <p class="hint">이 앱의 알람은 앱이 열려 있을 때 울려요. 앱을 닫아도 정해진 시각에 울리게 하려면 목표를 열고 <b>구글 캘린더에 알람 등록</b>을 눌러 주세요.</p></section>
+    <p class="hint">이 앱의 알람은 앱이 열려 있을 때 울려요. 앱을 닫아도 정해진 시각에 울리게 하려면 목표를 열고 <b>구글 캘린더에 알람 등록</b>을 눌러 주세요.</p></section>`}
   <section class="panel"><h2>구글 드라이브</h2>
-    ${local.connected ? `<p>${local.lastSync ? `마지막 동기화 ${new Date(local.lastSync).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })}` : '아직 동기화하지 않았어요.'}</p><div class="btns"><button class="primary" data-act="sync">${syncing ? '동기화 중' : '지금 동기화'}</button><button class="ghost" data-act="disconnect">연결 끊기</button></div><p class="hint">연결한 뒤 약 1시간은 바꿀 때마다 저장돼요. 그 뒤에는 오늘 화면의 <b>드라이브에 저장</b>을 한 번 누르면 이어져요.</p>`
-    : `<label>구글 클라이언트 ID<input id="cid" value="${esc(local.clientId)}" placeholder="…apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="btns"><button class="primary" data-act="connect">드라이브 연결</button><a class="ghost" href="https://github.com/todayplus/goal-checker#구글-드라이브-연결" target="_blank" rel="noopener">ID 만드는 방법</a></div>`}
+    ${local.connected ? `<p>${local.lastSync ? `마지막 동기화 ${new Date(local.lastSync).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })}` : '아직 동기화하지 않았어요.'}</p><div class="btns"><button class="primary" data-act="sync">${syncing ? '동기화 중' : '지금 동기화'}</button><button class="ghost" data-act="disconnect">연결 끊기</button></div>${Native.isNative ? '' : '<p class="hint">연결한 뒤 약 1시간은 바꿀 때마다 저장돼요. 그 뒤에는 오늘 화면의 <b>드라이브에 저장</b>을 한 번 누르면 이어져요.</p>'}`
+    : Native.isNative ? '<p>한 번 연결하면 바꿀 때마다 저장돼요. 처음에는 구글에 이 앱을 등록해야 해요.</p><div class="btns"><button class="primary" data-act="sync">드라이브 연결</button><a class="ghost" href="https://github.com/todayplus/goal-checker#설치-앱에서-드라이브-연결">등록하는 방법</a></div>' : `<label>구글 클라이언트 ID<input id="cid" value="${esc(local.clientId)}" placeholder="…apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="btns"><button class="primary" data-act="connect">드라이브 연결</button><a class="ghost" href="https://github.com/todayplus/goal-checker#구글-드라이브-연결" target="_blank" rel="noopener">ID 만드는 방법</a></div>`}
     </section>
   <section class="panel"><h2>백업 파일</h2><p>연결 없이도 파일을 공유해 드라이브에 저장할 수 있어요.</p><div class="btns"><button class="ghost" data-act="share">드라이브 등으로 보내기</button><button class="ghost" data-act="export">파일로 저장</button><button class="ghost" data-act="import">불러오기</button><button class="ghost" data-act="csv">엑셀용 CSV</button></div></section>
   <section class="panel"><h2>화면</h2><div class="seg" role="group" aria-label="화면 밝기">${[['auto', '자동'], ['light', '밝게'], ['dark', '어둡게']].map(([k, n]) => `<button data-act="theme" data-k="${k}" aria-pressed="${local.theme === k}">${n}</button>`).join('')}</div></section>
@@ -232,7 +249,7 @@ function drawDetail() {
   <label>메모<textarea id="dnote" rows="2" maxlength="500" placeholder="잘된 점, 어려웠던 점">${esc(noteOpen ?? log.note ?? '')}</textarea></label>
   ${stg ? `<h3>진행</h3>${stairs(g, s)}<ul class="facts">${stageFacts(g, s)}</ul>${s.ms.some((m) => m.date > g.start) ? line(g, s) : ''}`
     : `<h3>최근 기록</h3><p class="meta">지금 ${sk.now}${sk.unit} 연속 · 최고 ${sk.best}${sk.unit} · 30일 달성률 ${pct(C.rate(st, g, 30, today))}</p>${heat((d) => { const l = C.getLog(st, g.id, d); return l.skip ? 'skip' : C.isDone(g, l) ? 1 : l.v && g.type !== 'limit' ? Math.min(0.6, (l.v / g.target) * 0.6) : 0; })}`}
-  ${g.reminders.length ? `<h3>알람</h3><p class="hint">앱을 닫아 둬도 울리게 하려면 캘린더에 등록하세요. 캘린더 화면에서 <b>저장</b>을 눌러야 끝나요.</p>${g.reminders.map((t) => `<a class="ghost big" target="_blank" rel="noopener" href="${esc(C.calendarUrl(g, t, location.origin + location.pathname, today))}">${t} 구글 캘린더에 알람 등록</a>`).join('')}` : ''}
+  ${g.reminders.length && Native.isNative ? `<h3>알람</h3><p class="meta">${g.reminders.join(', ')}</p>` : g.reminders.length ? `<h3>알람</h3><p class="hint">앱을 닫아 둬도 울리게 하려면 캘린더에 등록하세요. 캘린더 화면에서 <b>저장</b>을 눌러야 끝나요.</p>${g.reminders.map((t) => `<a class="ghost big" target="_blank" rel="noopener" href="${esc(C.calendarUrl(g, t, location.origin + location.pathname, today))}">${t} 구글 캘린더에 알람 등록</a>`).join('')}` : ''}
   <div class="btns foot"><button class="ghost" data-act="edit" data-id="${g.id}">수정</button><button class="ghost" data-act="up" data-id="${g.id}">위로</button><button class="ghost" data-act="down" data-id="${g.id}">아래로</button><button class="ghost" data-act="archive" data-id="${g.id}">보관</button></div>`;
   if (noteOpen != null) $('#dnote').focus();
 }
@@ -297,8 +314,9 @@ function saveForm() {
   closeSheet(); save();
   if (!old && g.type === 'stage') tab = 'stages';
   render();
-  if (g.reminders.length && 'Notification' in window && Notification.permission === 'default') askNotif();
-  if (!old) toast(g.reminders.length ? '만들었어요. 목표를 열면 캘린더 알람도 등록할 수 있어요' : '목표를 만들었어요');
+  if (g.reminders.length && Native.isNative && !Native.info().notif) askNotif();
+  else if (g.reminders.length && 'Notification' in window && Notification.permission === 'default') askNotif();
+  if (!old) toast(g.reminders.length && !Native.isNative ? '만들었어요. 목표를 열면 캘린더 알람도 등록할 수 있어요' : '목표를 만들었어요');
   else toast('저장했어요');
 }
 const touch = (g, p) => { Object.assign(g, p, { updatedAt: Date.now() }); save(); render(); };
@@ -310,6 +328,7 @@ function move(g, n) {
 
 /* ---------- 알람 ---------- */
 async function askNotif() {
+  if (Native.isNative) return Native.call('askNotif');
   const p = await Notification.requestPermission();
   if (p === 'granted') registerPeriodic();
   render();
@@ -339,6 +358,7 @@ function tick() {
   if (local.timer) document.querySelectorAll('.act.run').forEach((b) => { b.textContent = `${elapsed()}분`; });
   const cur = now.getHours() * 60 + now.getMinutes();
   let hit = false;
+  if (Native.isNative) return; // 설치 앱에서는 시스템 알람이 대신 울린다.
   for (const r of C.remindersFor(st, today)) {
     const [h, m] = r.time.split(':').map(Number), late = cur - (h * 60 + m);
     if (late < 0 || late > 10 || local.fired[r.id]) continue;
@@ -369,19 +389,23 @@ async function sync(quiet) {
   syncing = false; await saveLocal(); render();
 }
 const backup = () => JSON.stringify({ app: 'goal-support', ...st }, null, 1);
-function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+function download(name, text, type) {
+  if (Native.isNative) return Native.call('save', name, text, type);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
 async function share() {
   // 안드로이드 크롬은 .json 공유를 막으므로 내용이 같은 .txt로 보낸다.
+  if (Native.isNative) return Native.call('share', `목표달성서포트_${today}.txt`, backup(), 'text/plain');
   const f = new File([backup()], `목표달성서포트_${today}.txt`, { type: 'text/plain' });
   if (!navigator.canShare?.({ files: [f] })) { download(f.name, backup(), 'text/plain'); return toast('공유를 지원하지 않아 파일로 저장했어요'); }
   try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') toast('공유하지 못했습니다. 파일로 저장을 써 주세요.'); }
 }
+async function importText(text) {
+  try { st = C.merge(st, C.clean(JSON.parse(text))); await save(); render(); toast('백업을 합쳤어요'); }
+  catch (e) { toast(e instanceof SyntaxError ? '이 앱의 백업 파일이 아닙니다.' : e.message); }
+}
 function importFile() {
   const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,.json,text/plain,application/json';
-  i.onchange = async () => {
-    try { st = C.merge(st, C.clean(JSON.parse(await i.files[0].text()))); await save(); render(); toast('백업을 합쳤어요'); }
-    catch (e) { toast(e instanceof SyntaxError ? '이 앱의 백업 파일이 아닙니다.' : e.message); }
-  };
+  i.onchange = async () => importText(await i.files[0].text());
   i.click();
 }
 
@@ -437,6 +461,9 @@ const A = {
   update: async () => { const r = await navigator.serviceWorker?.getRegistration(); if (!r) return toast('이 환경에서는 업데이트를 확인할 수 없어요'); await r.update().catch(() => {}); r.active?.postMessage({ type: 'check' }); toast('확인했어요. 새 버전이 있으면 곧 바뀌어요'); },
   reset: async (b) => { if (!arm(b, '한 번 더 누르면 모두 지워져요')) return; Drive.forget(); st = C.emptyState(); Object.assign(local, { connected: false, timer: null, fired: {}, snooze: [], lastSync: 0 }); await save(); local.dirty = false; await saveLocal(); render(); toast('이 휴대폰의 자료를 모두 지웠어요'); },
   reload: () => location.reload(),
+  nset: (b) => Native.call('settings', b.dataset.k),
+  nloop: (b) => { Native.call('setLoop', !!b.dataset.k); render(); },
+  npin: () => Native.call('pinWidget'),
   aopen: () => { const r = alarms.shift(); drawAlarm(); date = today; const g = goal(r.gid); if (!g) return; if (g.type === 'check') setLog(g.id, today, { v: 1, skip: false }); else openSheet({ kind: 'detail', id: g.id }); },
   asnooze: () => { const r = alarms.shift(); local.snooze.push({ r, at: Date.now() + 6e5 }); saveLocal(); drawAlarm(); },
   aclose: () => { alarms.shift(); drawAlarm(); },
@@ -464,6 +491,31 @@ function onMessage({ data }) {
   if (data?.type === 'done' && goal(data.gid)) { alarms.splice(0, alarms.length, ...alarms.filter((a) => a.gid !== data.gid)); drawAlarm(); setLog(data.gid, data.date, { v: 1, skip: false }); }
 }
 
+// 알림·위젯에서 누른 기록을 가져온다. 저장한 뒤에만 확인 표시를 보내 기록이 빠지지 않게 한다.
+let pulling = Promise.resolve();
+const pullNative = () => (pulling = pulling.then(async () => {
+  const ops = JSON.parse(Native.call('ops'));
+  if (ops.length) {
+    for (const o of ops) {
+      if (!goal(o.gid)) continue;
+      const key = C.logKey(o.gid, o.date), old = st.logs[key];
+      st.logs[key] = { note: '', ...old, v: o.kind === 'add' ? C.round((old?.v || 0) + o.v) : o.v, skip: false, t: o.t };
+    }
+    await DB.set('state', st);
+    Native.call('ack', ops.length);
+    save();
+  }
+  const text = Native.call('takeImport'), open = Native.call('takeOpen');
+  render();
+  if (text) await importText(text);
+  if (open && goal(open)) { date = today; openSheet({ kind: 'detail', id: open }); }
+}));
+if (Native.isNative) {
+  window.goalNativeEvent = () => { if (started) { tick(); pullNative(); } };
+  window.goalNativeBack = () => { if ($('#sheet').open) { closeSheet(); return true; } if (tab !== 'today') { A.tab({ dataset: { k: 'today' } }); return true; } return false; };
+}
+
+let started = false;
 async function start() {
   try { st = (await DB.get('state')) || st; Object.assign(local, await DB.get('local')); }
   catch { toast('저장소를 열 수 없어 기록이 남지 않아요. 시크릿 모드인지 확인해 주세요.'); }
@@ -474,8 +526,10 @@ async function start() {
   if (id && goal(id)?.type === 'check' && /^\d{4}-\d{2}-\d{2}$/.test(q.get('date'))) setLog(id, q.get('date'), { v: 1, skip: false });
   if (q.get('new')) openForm();
   if (sessionStorage.getItem('updated')) { sessionStorage.removeItem('updated'); toast('새 버전으로 바뀌었어요'); }
+  started = true;
   tick(); setInterval(tick, 15000);
-  if (local.clientId) Drive.loadGis().catch(() => {}); // 누른 직후 팝업을 띄울 수 있게 미리 불러온다.
+  if (Native.isNative) { await pullNative(); Native.push(st); if (local.connected) sync(true); }
+  if (local.clientId && !Native.isNative) Drive.loadGis().catch(() => {}); // 누른 직후 팝업을 띄울 수 있게 미리 불러온다.
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', onMessage);

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#12171E</color><color name="card">#1C232D</color><color name="ink">#E9EDF2</color>
+    <color name="dim">#A3AFBD</color><color name="soft">#28313D</color><color name="key">#FB8B52</color><color name="on">#1B1208</color>
+</resources>

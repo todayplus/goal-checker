@@ -3,7 +3,7 @@ import { dayScore, remindersFor, ymd } from './core.js';
 import { get } from './store.js';
 
 const CACHE = 'goal-support-shell';
-const SHELL = ['./', 'style.css', 'app.js', 'core.js', 'store.js', 'drive.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/badge.png'];
+const SHELL = ['./', 'style.css', 'app.js', 'core.js', 'store.js', 'drive.js', 'native.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/badge.png'];
 const same = (a, b) => { const x = new Uint8Array(a), y = new Uint8Array(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
 
 let running;

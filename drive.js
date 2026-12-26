@@ -1,5 +1,7 @@
 // 사용자의 구글 드라이브와 브라우저가 직접 통신한다. 중간 서버는 없다.
 // drive.file 권한만 쓰므로 이 앱이 만든 파일 말고는 볼 수 없다.
+import * as Native from './native.js';
+
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const NAME = '목표달성서포트_백업.json';
 const API = 'https://www.googleapis.com';
@@ -18,6 +20,7 @@ export const loadGis = () => (gis ||= new Promise((ok, no) => {
 }));
 
 export async function signIn(clientId) {
+  if (Native.isNative) { token = await Native.authorize(); expires = Date.now() + 50 * 6e4; return; }
   await loadGis();
   return new Promise((ok, no) => {
     google.accounts.oauth2.initTokenClient({

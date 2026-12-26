@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">목표달성</string>
+    <string name="import_label">목표달성으로 기록 가져오기</string>
+    <string name="widget_label">오늘의 목표</string>
+    <string name="widget_desc">오늘 할 목표를 보고 바로 체크해요</string>
+</resources>
