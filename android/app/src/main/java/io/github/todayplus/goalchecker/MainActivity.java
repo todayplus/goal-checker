@@ -9,6 +9,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -42,6 +43,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private String saveText;
+    private boolean cacheOnly;
     String pendingImport, pendingOpen;
 
     static void opsChanged() { MainActivity a = current.get(); if (a != null) a.js("window.goalNativeEvent?.('ops')"); }
@@ -71,7 +73,16 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:17px sans-serif;padding:60px 24px;text-align:center;color:#566273'><h2>처음 한 번은 인터넷이 필요해요</h2><p>연결을 확인하고 앱을 다시 열어 주세요. 한 번 열고 나면 인터넷 없이도 쓸 수 있어요.</p>", "text/html", "utf-8", null);
+                if (!r.isForMainFrame()) return;
+                Log.w("goal", "load " + e.getErrorCode() + " " + e.getDescription() + " retry=" + cacheOnly);
+                if (!cacheOnly) {
+                    // 연결이 없을 때 서비스워커가 늦게 깨어나면 여기로 온다. 저장해 둔 화면으로 한 번 더 연다.
+                    cacheOnly = true;
+                    v.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+                    v.post(() -> v.loadUrl(BuildConfig.BASE_URL));
+                    return;
+                }
+                v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:17px sans-serif;padding:60px 24px;text-align:center;color:#566273'><h2>처음 한 번은 인터넷이 필요해요</h2><p>연결을 확인하고 앱을 다시 열어 주세요. 한 번 열고 나면 인터넷 없이도 쓸 수 있어요.</p>", "text/html", "utf-8", null);
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

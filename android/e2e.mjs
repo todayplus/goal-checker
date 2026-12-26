@@ -108,6 +108,7 @@ try {
   // 인터넷이 끊긴 상태로 다시 연다.
   sh('input keyevent HOME'); sh(`am force-stop ${PKG}`); server.closeAllConnections(); server.close(); adb('reverse', '--remove-all'); launch();
   const up = await ready(); await sleep(1000); shot('9-offline');
+  console.log('INFO', sh('logcat -d -s goal:W').trim().split('\n').slice(-4).join(' | '));
   ok(up, '오프라인에서 열림');
   const kept = (await state().catch((e) => ({ goals: [String(e)] }))).goals; ok(kept.length === 4, `기록 유지 ${kept.length} ${up ? '' : JSON.stringify(kept)}`);
 
