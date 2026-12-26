@@ -46,3 +46,19 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: screens, path: screens/, retention-days: 7 }
+  # 서명할 파일과 화면 사진을 ci-output 브랜치에 마지막 한 벌만 남긴다.
+  output:
+    needs: [build, device]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - run: |
+          cd out && git init -qb ci-output
+          printf '%s\n' "$GITHUB_SHA" > commit.txt
+          git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "빌드 결과 $GITHUB_SHA"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -qf "https://github.com/$GITHUB_REPOSITORY" ci-output
+        env: { TOKEN: '${{ github.token }}' }
